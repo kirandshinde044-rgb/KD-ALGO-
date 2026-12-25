@@ -242,3 +242,87 @@ def trend_analysis(
         "last_completed_candle": completed[-1] if completed else None,
         "analysis": analysis,
     }
+
+
+# XM MT5 read-only feed. In-memory snapshots are cleared when the service restarts.
+import os
+from time import time as _unix_time
+
+_xm_snapshots: dict[str, dict] = {}
+
+
+@app.post("/v1/xm/ingest")
+def xm_ingest(payload: dict, x_kd_xm_token: str | None = Header(None)):
+    expected = os.getenv("KD_XM_INGEST_TOKEN", "")
+    if not expected or not x_kd_xm_token or x_kd_xm_token != expected:
+        raise HTTPException(status_code=401, detail="XM feed authentication failed.")
+    symbols = payload.get("symbols")
+    if not isinstance(symbols, list):
+        raise HTTPException(status_code=400, detail="symbols must be an array.")
+    accepted = []
+    now = _unix_time()
+    for row in symbols:
+        if not isinstance(row, dict) or row.get("symbol") not in {"XAUUSD", "XAUEUR"}:
+            continue
+        try:
+            bid, ask = float(row["bid"]), float(row["ask"])
+            candles = row.get("candles", [])
+            if bid <= 0 or ask <= 0 or ask < bid or not isinstance(candles, list):
+                continue
+            clean = []
+            for candle in candles[-120:]:
+                if not isinstance(candle, dict):
+                    continue
+                item = {key: float(candle[key]) for key in ("open", "high", "low", "close")}
+                item["timestamp"] = str(candle["timestamp"])
+                item["volume"] = int(candle.get("volume", 0))
+                if item["high"] < max(item["open"], item["close"], item["low"]) or item["low"] > min(item["open"], item["close"], item["high"]):
+                    raise ValueError("Invalid OHLC")
+                clean.append(item)
+            _xm_snapshots[row["symbol"]] = {
+                "symbol": row["symbol"], "bid": bid, "ask": ask,
+                "price": (bid + ask) / 2,
+                "source": "XM MT5", "received_at": datetime.now(timezone.utc).isoformat(),
+                "received_unix": now, "candles": clean,
+            }
+            accepted.append(row["symbol"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not accepted:
+        raise HTTPException(status_code=400, detail="No valid XAUUSD/XAUEUR market rows received.")
+    return {"accepted": accepted, "received_at": datetime.now(timezone.utc).isoformat(), "read_only": True}
+
+
+@app.get("/v1/xm/market")
+def xm_market():
+    now = _unix_time()
+    output = []
+    for symbol in ("XAUUSD", "XAUEUR"):
+        row = _xm_snapshots.get(symbol)
+        if not row:
+            output.append({"symbol": symbol, "status": "WAITING_FOR_MT5", "suggestion": "WAIT"})
+            continue
+        age = max(0, int(now - row["received_unix"]))
+        analysis = analyze_trend(row["candles"])
+        fresh = age <= 180
+        signal = analysis.get("signal", "INSUFFICIENT_DATA")
+        if not fresh or signal in {"INSUFFICIENT_DATA", "SIDEWAYS"}:
+            suggestion = "WAIT"
+        elif signal in {"STRONG BUY", "BUY"}:
+            suggestion = "BUY"
+        elif signal in {"STRONG SELL", "SELL"}:
+            suggestion = "SELL"
+        else:
+            suggestion = "WAIT"
+        candles = row["candles"]
+        recent = candles[-20:]
+        output.append({
+            "symbol": symbol, "status": "LIVE" if fresh else "STALE",
+            "price": row["price"], "bid": row["bid"], "ask": row["ask"],
+            "source": row["source"], "received_at": row["received_at"],
+            "age_seconds": age, "suggestion": suggestion, "analysis": analysis,
+            "support": min((c["low"] for c in recent), default=None),
+            "resistance": max((c["high"] for c in recent), default=None),
+            "timeframe": "M5",
+        })
+    return {"provider": "XM MT5", "read_only": True, "server_time": datetime.now(timezone.utc).isoformat(), "markets": output}
