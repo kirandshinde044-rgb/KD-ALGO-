@@ -109,8 +109,11 @@ def option_chain(
 
 def _validated_date_range(from_date: str | None, to_date: str | None) -> tuple[str, str]:
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    end = date.fromisoformat(to_date) if to_date else today
-    start = date.fromisoformat(from_date) if from_date else end - timedelta(days=6)
+    try:
+        end = date.fromisoformat(to_date) if to_date else today
+        start = date.fromisoformat(from_date) if from_date else end - timedelta(days=6)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Dates must use YYYY-MM-DD format.") from None
     if start > end:
         raise HTTPException(status_code=400, detail="from_date must be on or before to_date.")
     if end > today:
