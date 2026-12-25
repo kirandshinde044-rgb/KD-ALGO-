@@ -12,9 +12,9 @@ class Settings(BaseSettings):
     app_env: str = "demo"
     dhan_client_id: str = ""
     dhan_access_token: str = ""
-    dhan_nifty_security_id: str = ""
-    dhan_banknifty_security_id: str = ""
-    dhan_sensex_security_id: str = ""
+    dhan_nifty_security_id: str = "13"
+    dhan_banknifty_security_id: str = "25"
+    dhan_sensex_security_id: str = "51"
     dhan_nifty_segment: str = "IDX_I"
     dhan_banknifty_segment: str = "IDX_I"
     dhan_sensex_segment: str = "IDX_I"
@@ -70,6 +70,28 @@ def status(
         ),
     }
 
+
+
+@app.get("/v1/test-connection")
+def test_connection(
+    x_dhan_client_id: str | None = Header(None),
+    x_dhan_access_token: str | None = Header(None),
+):
+    if not x_dhan_client_id or not x_dhan_access_token:
+        raise HTTPException(status_code=401, detail="Enter Dhan Client ID and Access Token in the app.")
+    if not live_configured(x_dhan_client_id, x_dhan_access_token):
+        raise HTTPException(status_code=503, detail="Dhan credentials or index instrument configuration is incomplete.")
+    try:
+        quotes = provider(x_dhan_client_id, x_dhan_access_token).index_ltp({
+            "NIFTY 50": (settings.dhan_nifty_segment, settings.dhan_nifty_security_id),
+            "BANK NIFTY": (settings.dhan_banknifty_segment, settings.dhan_banknifty_security_id),
+            "SENSEX": (settings.dhan_sensex_segment, settings.dhan_sensex_security_id),
+        })
+        return {"app": "KD ALGO", "mode": "LIVE_CONFIGURED", "provider": "DHAN",
+                "connection": "SUCCESS", "indices": quotes,
+                "message": "Dhan Data API connection verified successfully."}
+    except DhanAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
 
 @app.get("/v1/market/indices")
 def market_indices(
