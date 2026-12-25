@@ -93,8 +93,8 @@ class DhanProvider:
             pe = contracts.get("pe") or {}
             strikes.append({
                 "strike": strike,
-                "ce": {"ltp": ce.get("last_price"), "oi": ce.get("oi"), "security_id": ce.get("security_id")},
-                "pe": {"ltp": pe.get("last_price"), "oi": pe.get("oi"), "security_id": pe.get("security_id")},
+                "ce": {"ltp": ce.get("last_price"), "oi": ce.get("oi"), "previous_oi": ce.get("previous_oi"), "volume": ce.get("volume"), "security_id": ce.get("security_id")},
+                "pe": {"ltp": pe.get("last_price"), "oi": pe.get("oi"), "previous_oi": pe.get("previous_oi"), "volume": pe.get("volume"), "security_id": pe.get("security_id")},
             })
         strikes.sort(key=lambda item: item["strike"])
         if not strikes:
