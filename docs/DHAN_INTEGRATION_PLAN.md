@@ -1,34 +1,30 @@
 # KD ALGO — DhanHQ integration plan
 
-## Current status
-The Android app is a demo-only dashboard. No Dhan credentials, live prices, option-chain values, or trading actions are present.
+## Current implementation
+- The Android app remains DEMO until live data is configured and verified.
+- A server-side, read-only Dhan adapter now calls Dhan's market-feed LTP endpoint and option-chain endpoint.
+- The index route expects NIFTY 50, BANK NIFTY and SENSEX security IDs and exchange segments to be set in Render environment variables.
+- The ATM CE/PE premiums are derived from Dhan's option-chain response.
+- Historical candles are still disabled pending verification of current instrument-master mapping and request parameters.
+- No trading/order-placement route exists.
 
-## Integration architecture
-Use a small server-side adapter between the Android app and DhanHQ. Do not put Dhan client secrets, access tokens, or refresh credentials in the APK, source control, screenshots, or chat messages.
+## Security
+Dhan credentials must stay in Render server-side environment variables. Never put credentials in the APK, GitHub source, screenshots, or chat. Do not ask the user to share passwords, PINs, TOTP codes, API secrets, or access tokens in chat.
 
-Android app -> KD ALGO backend -> DhanHQ Data API / market feed
+## Required setup gates
+1. Confirm the Dhan Data API subscription is active.
+2. Generate a current Dhan access token and set it with the client ID in Render Environment.
+3. Verify NIFTY 50, BANK NIFTY and SENSEX security IDs and exchange segments against Dhan's current security master; do not guess or rely on stale hardcoded IDs.
+4. Keep `APP_ENV=demo` until the credentials, instrument IDs and first live quote response are verified.
+5. Test market quotes, option-chain expiry, ATM strike, missing data, market holidays, token expiry and Dhan rate limits.
+6. Only after successful verification set `APP_ENV=live`, redeploy, and confirm live values in the Android app.
 
-The backend must:
-- Store Dhan credentials in server-side environment secrets or a secrets manager.
-- Authenticate to DhanHQ and handle token expiry/renewal according to Dhan's current documented process.
-- Expose only read-only endpoints to the Android app for the first release.
-- Validate instrument identifiers and market sessions.
-- Cache quotes/option-chain responses and respect Dhan rate limits and subscription entitlements.
-- Return timestamps, source, and data status with every response.
-- Never present stale, delayed, demo, or missing values as live data.
-
-## Suggested read-only app endpoints
-- GET /v1/market/indices
-- GET /v1/options/chain?underlying=NIFTY&expiry=...
-- GET /v1/history/candles?securityId=...&interval=5m&from=...&to=...
-- GET /v1/status
-
-Each successful response should include:
-- provider: "DHAN"
-- mode: "LIVE" or "DELAYED" or "DEMO"
-- exchange timestamp and server received timestamp
-- instrument/expiry identifiers
-- data freshness indicator
+## API behavior
+- `GET /v1/status`
+- `GET /v1/market/indices`
+- `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD`
+- `GET /v1/history/candles` (pending)
+- All endpoints are read-only.
 
 ## KD Trend v1 (experimental)
 Calculate only from completed 5-minute candles:
@@ -36,15 +32,7 @@ Calculate only from completed 5-minute candles:
 - RSI 14
 - ADX 14
 
-The label (STRONG BUY / BUY / SIDEWAYS / SELL / STRONG SELL) is an experimental display classification, not a validated trading strategy or investment recommendation. Backtest and paper-test before relying on it.
+The label (STRONG BUY / BUY / SIDEWAYS / SELL / STRONG SELL) is experimental, not a validated trading strategy or investment recommendation. Backtest and paper-test before relying on it.
 
-## Release gates
-1. Confirm the Dhan Data API subscription and the exact permitted endpoints/data entitlements.
-2. Create backend credentials securely; never embed them in Android.
-3. Verify live quote, option-chain, and historical candle responses against Dhan's current documentation.
-4. Test expiry selection, ATM strike selection, missing data, stale data, market holidays, reconnects, and rate limits.
-5. Keep the app in DEMO mode until all live-data checks pass.
-6. Release a new APK only after a successful CI build and on-device smoke test.
-
-## User setup
-The user has a Dhan trading account but has not purchased the Data API subscription yet. Do not request or store passwords, PINs, TOTP codes, API secrets, or access tokens in chat.
+## Data subscription
+Dhan's current support page lists Data API at ₹499 + applicable GST per month. Confirm current pricing and entitlement in Dhan before subscribing. The user previously had a Dhan account but had not subscribed to the Data API.
