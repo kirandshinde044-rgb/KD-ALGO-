@@ -68,6 +68,9 @@ class MainActivity : Activity() {
         })
 
         page.addView(sectionTitle("DATA & SETTINGS"))
+        page.addView(DhanSettingsView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+        })
         page.addView(infoCard("DATA PROVIDER", "Not connected", "A supported, licensed market-data API is required."))
         page.addView(infoCard("REFRESH TARGET", "Every 1 minute", "Will apply when a provider is connected and its limits allow it."))
         page.addView(infoCard("INDICATOR SETTINGS", "EMA 9 / EMA 21", "RSI 14 • ADX 14 • completed 5-minute candles"))
@@ -139,6 +142,10 @@ class MainActivity : Activity() {
     private fun getJson(address: String): JSONObject {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            CredentialStore.load(this@MainActivity)?.let { (clientId, accessToken) ->
+                setRequestProperty("X-Dhan-Client-Id", clientId)
+                setRequestProperty("X-Dhan-Access-Token", accessToken)
+            }
             connectTimeout = 30000
             readTimeout = 60000
         }
