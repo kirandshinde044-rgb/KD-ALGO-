@@ -108,6 +108,9 @@ class OptionChainView(context: Context) : LinearLayout(context) {
                     throw IllegalStateException("DEMO MODE: Dhan Data API credentials, entitlement and verified instrument IDs are not configured.")
                 }
                 val chain = request("https://kd-algo-api-uya5.onrender.com/v1/options/chain?underlying=$symbol&expiry=$expiry")
+                val direction = request("https://kd-algo-api-uya5.onrender.com/v1/analysis/options-direction?underlying=$symbol&expiry=$expiry")
+                val directionAnalysis = direction.optJSONObject("analysis")
+                    ?: throw IllegalStateException("Option-chain direction analysis is unavailable.")
                 val strikes = chain.optJSONArray("chain") ?: throw IllegalStateException("No strike rows returned.")
                 if (strikes.length() == 0) throw IllegalStateException("Option-chain response contains no strike rows.")
 
@@ -164,6 +167,19 @@ class OptionChainView(context: Context) : LinearLayout(context) {
                     .append(maxPain?.let { String.format(Locale.US, "%.2f", it.strike) } ?: "N/A").append("\n")
                 lines.append("Total CE OI: ").append(String.format(Locale.US, "%.0f", totalCeOi))
                     .append("   Total PE OI: ").append(String.format(Locale.US, "%.0f", totalPeOi))
+                lines.append("\n\n--- KD ALGO DIRECTION ---\n")
+                lines.append("Suggestion: ").append(directionAnalysis.optString("suggestion", "WAIT"))
+                    .append("  | Confidence: ").append(directionAnalysis.optInt("confidence", 0)).append("%\n")
+                lines.append("Bias: ").append(directionAnalysis.optString("bias", "UNKNOWN")).append("\n")
+                lines.append("PCR: ").append(directionAnalysis.optString("pcr", "N/A"))
+                    .append("  | Near ATM PCR: ").append(directionAnalysis.optString("near_atm_pcr", "N/A")).append("\n")
+                lines.append("OI Resistance: ").append(directionAnalysis.optString("call_oi_resistance", "N/A"))
+                    .append("  | OI Support: ").append(directionAnalysis.optString("put_oi_support", "N/A")).append("\n")
+                val checks = directionAnalysis.optJSONArray("checks")
+                if (checks != null) for (i in 0 until checks.length()) {
+                    lines.append("• ").append(checks.optString(i)).append("\n")
+                }
+                lines.append(directionAnalysis.optString("caution", "No trade instruction.")).append("\n")
                 lines.append("\nNote: OI-based levels and Max Pain are estimates, not guaranteed support/resistance or trade signals.\n")
 
                 lines.append("\nSTRIKE       CE LTP       CE OI       PE LTP       PE OI\n")
