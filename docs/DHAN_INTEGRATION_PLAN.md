@@ -5,7 +5,7 @@
 - A server-side, read-only Dhan adapter now calls Dhan's market-feed LTP endpoint and option-chain endpoint.
 - The index route expects NIFTY 50, BANK NIFTY and SENSEX security IDs and exchange segments to be set in Render environment variables.
 - The ATM CE/PE premiums are derived from Dhan's option-chain response.
-- Historical candles are still disabled pending verification of current instrument-master mapping and request parameters.
+- Read-only intraday OHLCV candles are implemented through Dhan `POST /charts/intraday`; 1/5/15/25/60-minute intervals are supported.\n- Experimental 5-minute trend analysis is implemented from completed candles only: EMA 9/21, RSI 14 and ADX 14. Labels are informational and are not validated trading signals.
 - No trading/order-placement route exists.
 
 ## Security
@@ -17,13 +17,13 @@ Dhan credentials must stay in Render server-side environment variables. Never pu
 3. Verify NIFTY 50, BANK NIFTY and SENSEX security IDs and exchange segments against Dhan's current security master; do not guess or rely on stale hardcoded IDs.
 4. Keep `APP_ENV=demo` until the credentials, instrument IDs and first live quote response are verified.
 5. Test market quotes, option-chain expiry, ATM strike, missing data, market holidays, token expiry and Dhan rate limits.
-6. Only after successful verification set `APP_ENV=live`, redeploy, and confirm live values in the Android app.
+6. Only after successful verification set `APP_ENV=live`, redeploy, and confirm live values in the Android app.\n7. Run mocked adapter tests in CI and then validate candle timestamps/values against an authenticated Dhan Data API response before relying on the trend labels.
 
 ## API behavior
 - `GET /v1/status`
 - `GET /v1/market/indices`
 - `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD`
-- `GET /v1/history/candles` (pending)
+- `GET /v1/history/candles?security_id=13&interval=5m`\n- `GET /v1/analysis/trend?security_id=13`
 - All endpoints are read-only.
 
 ## KD Trend v1 (experimental)
