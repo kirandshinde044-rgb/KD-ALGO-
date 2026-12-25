@@ -1,24 +1,36 @@
-# KD ALGO backend (starter)
+# KD ALGO backend
 
-This is a **read-only API scaffold**, not a live Dhan integration yet.
+Read-only FastAPI backend with a server-side DhanHQ Data API adapter.
 
-## Run locally
-1. Use Python 3.10+.
-2. Install dependencies: `pip install -r requirements.txt`
-3. Copy `.env.example` to `.env` and keep it local.
-4. Run: `uvicorn main:app --reload`
-5. Open `/docs` for the API schema.
+## Current behavior
+- `GET /v1/status` reports DEMO unless the server-side Dhan settings and all three index security IDs are configured.
+- `GET /v1/market/indices` requests NIFTY 50, BANK NIFTY and SENSEX LTP from Dhan's `/marketfeed/ltp` endpoint.
+- `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD` requests an option chain and derives the ATM CE/PE premium.
+- `GET /v1/history/candles` remains disabled pending instrument-master and historical-request verification.
+- No order-placement endpoints are included.
 
-## Security
-- Never put Dhan client secrets/access tokens in the Android APK, GitHub source, screenshots, or chat.
-- Put credentials only in server-side environment secrets.
-- Do not enable LIVE mode until the active Dhan Data API entitlement, endpoint schemas, rate limits, and data freshness have been verified.
-- This scaffold intentionally returns HTTP 503 for market endpoints rather than inventing prices.
+## Server setup
+Set these in Render -> kd-algo-api -> Environment. Do not put credentials in GitHub, Android, screenshots or chat.
 
-## Planned read-only routes
-- `GET /v1/status`
-- `GET /v1/market/indices`
-- `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD`
-- `GET /v1/history/candles?security_id=...&interval=5m`
+- `APP_ENV=demo` (keep this until Data API calls have been verified)
+- `DHAN_CLIENT_ID`
+- `DHAN_ACCESS_TOKEN`
+- `DHAN_NIFTY_SECURITY_ID`
+- `DHAN_BANKNIFTY_SECURITY_ID`
+- `DHAN_SENSEX_SECURITY_ID`
+- `DHAN_NIFTY_SEGMENT`, `DHAN_BANKNIFTY_SEGMENT`, `DHAN_SENSEX_SEGMENT` (default `IDX_I`; verify against Dhan's current security master)
 
-Dhan API docs: https://docs.dhanhq.co/docs/api/dhanhq-api
+The three security IDs and exchange segments must be checked against Dhan's current instrument master before setting `APP_ENV=live`. A configured status is not proof that the Data API subscription is active; a successful live quote request is required.
+
+## Local run
+1. Python 3.10+
+2. `pip install -r requirements.txt`
+3. Copy `.env.example` to `.env` and set local test values.
+4. `uvicorn main:app --reload`
+5. Open `/docs`.
+
+## Dhan references
+- API docs: https://docs.dhanhq.co/docs/api/dhanhq-api
+- Data API plans: https://dhan.co/support/platforms/dhanhq-api/what-are-the-available-api-subscription-plans-and-how-can-i-subscribe-to-them/
+
+Dhan Data API subscription is required for live quotes and option-chain data. The adapter is read-only and never places orders.
