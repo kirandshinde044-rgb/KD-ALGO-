@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private val card = Color.rgb(24, 34, 54)
     private val accent = Color.rgb(70, 170, 255)
     private val muted = Color.rgb(165, 178, 198)
+    private val indexValues = mutableMapOf<String, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,6 +102,18 @@ class MainActivity : Activity() {
 
                 if (mode == "LIVE_CONFIGURED") {
                     try {
+                        val market = getJson("https://kd-algo-api-uya5.onrender.com/v1/market/indices")
+                        val rows = market.optJSONArray("indices") ?: throw IllegalStateException("No live index quotes returned.")
+                        val liveQuotes = mutableMapOf<String, String>()
+                        for (i in 0 until rows.length()) {
+                            val row = rows.getJSONObject(i)
+                            liveQuotes[row.optString("symbol")] = row.optString("last_price")
+                        }
+                        runOnUiThread {
+                            listOf("NIFTY 50", "BANK NIFTY", "SENSEX").forEach { name ->
+                                indexValues[name]?.text = liveQuotes[name]?.let { "₹$it  •  LIVE DHAN" } ?: "QUOTE UNAVAILABLE"
+                            }
+                        }
                         val trend = getJson("https://kd-algo-api-uya5.onrender.com/v1/analysis/trend?underlying=NIFTY")
                         val analysis = trend.optJSONObject("analysis") ?: JSONObject()
                         signal = analysis.optString("signal", "NO SIGNAL")
@@ -110,6 +123,7 @@ class MainActivity : Activity() {
                         details = error.message ?: "Historical data request failed."
                     }
                 } else {
+                    runOnUiThread { indexValues.values.forEach { it.text = "--  •  DEMO DATA" } }
                     signal = "DEMO • WAITING FOR DATA API"
                     details = "No live prices or signals are shown until Dhan Data API is configured and verified."
                 }
@@ -172,9 +186,11 @@ class MainActivity : Activity() {
             setBackgroundColor(card)
         }
         box.addView(label(name, 15, Color.WHITE, true))
-        box.addView(label("--  •  DEMO DATA", 13, muted, false).apply {
+        val quote = label("--  •  DEMO DATA", 13, muted, false).apply {
             setPadding(0, dp(5), 0, 0)
-        })
+        }
+        indexValues[name] = quote
+        box.addView(quote)
         return box.also {
             it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
         }
