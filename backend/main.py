@@ -1,7 +1,7 @@
 """KD ALGO read-only market-data API. No order-placement routes are exposed."""
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from dhan_provider import DhanAPIError, DhanProvider
@@ -25,25 +25,33 @@ settings = Settings()
 app = FastAPI(title="KD ALGO API", version="0.2.0")
 
 
-def provider() -> DhanProvider:
-    return DhanProvider(settings.dhan_client_id, settings.dhan_access_token)
+def provider(client_id: str | None = None, access_token: str | None = None) -> DhanProvider:
+    return DhanProvider(client_id or settings.dhan_client_id, access_token or settings.dhan_access_token)
 
 
-def live_configured() -> bool:
-    return bool(
-        settings.app_env.lower() == "live"
-        and settings.dhan_client_id
-        and settings.dhan_access_token
-        and settings.dhan_nifty_security_id
+def live_configured(client_id: str | None = None, access_token: str | None = None) -> bool:
+    credentials_present = bool(
+        (client_id or settings.dhan_client_id)
+        and (access_token or settings.dhan_access_token)
+    )
+    ids_present = bool(
+        settings.dhan_nifty_security_id
         and settings.dhan_banknifty_security_id
         and settings.dhan_sensex_security_id
     )
+    # App-supplied credentials are accepted per HTTPS request; server env credentials
+    # still require APP_ENV=live. No credentials are persisted or logged by this API.
+    app_credentials = bool(client_id and access_token)
+    return bool(credentials_present and ids_present and (app_credentials or settings.app_env.lower() == "live"))
 
 
 @app.get("/v1/status")
-def status():
-    configured = bool(settings.dhan_client_id and settings.dhan_access_token)
-    ready = live_configured()
+def status(
+    x_dhan_client_id: str | None = Header(None),
+    x_dhan_access_token: str | None = Header(None),
+):
+    configured = bool((x_dhan_client_id or settings.dhan_client_id) and (x_dhan_access_token or settings.dhan_access_token))
+    ready = live_configured(x_dhan_client_id, x_dhan_access_token)
     return {
         "app": "KD ALGO",
         "mode": "LIVE_CONFIGURED" if ready else "DEMO",
@@ -56,16 +64,19 @@ def status():
         ),
         "server_time": datetime.now(timezone.utc).isoformat(),
         "message": (
-            "Dhan settings are present. A successful market-data request is still required to verify the active Data API entitlement."
+            "Credentials and verified index IDs are present. A successful Dhan market-data request is still required to verify Data API entitlement."
             if ready else
-            "Demo mode. Configure Dhan Data API credentials and verified index security IDs server-side before enabling live mode."
+            "Demo mode. Add Dhan credentials in the app and configure verified index security IDs on the backend."
         ),
     }
 
 
 @app.get("/v1/market/indices")
-def market_indices():
-    if not live_configured():
+def market_indices(
+    x_dhan_client_id: str | None = Header(None),
+    x_dhan_access_token: str | None = Header(None),
+):
+    if not live_configured(x_dhan_client_id, x_dhan_access_token):
         raise HTTPException(
             status_code=503,
             detail="Live data is not configured. Add the active Dhan Data API credentials and verified index security IDs to server-side environment variables."
@@ -80,7 +91,7 @@ def market_indices():
             "provider": "DHAN",
             "mode": "LIVE",
             "server_time": datetime.now(timezone.utc).isoformat(),
-            "indices": provider().index_ltp(instruments),
+            "indices": provider(x_dhan_client_id, x_dhan_access_token).index_ltp(instruments),
         }
     except DhanAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from None
@@ -90,8 +101,10 @@ def market_indices():
 def option_chain(
     underlying: str = Query(..., pattern="^(NIFTY|BANKNIFTY|SENSEX)$"),
     expiry: str = Query(..., min_length=10, max_length=10),
+    x_dhan_client_id: str | None = Header(None),
+    x_dhan_access_token: str | None = Header(None),
 ):
-    if not live_configured():
+    if not live_configured(x_dhan_client_id, x_dhan_access_token):
         raise HTTPException(status_code=503, detail="Live option-chain data is not configured.")
     mapping = {
         "NIFTY": (settings.dhan_nifty_security_id, settings.dhan_nifty_segment),
@@ -100,7 +113,7 @@ def option_chain(
     }
     security_id, segment = mapping[underlying]
     try:
-        result = provider().option_chain(security_id, segment, expiry)
+        result = provider(x_dhan_client_id, x_dhan_access_token).option_chain(security_id, segment, expiry)
         result["underlying"] = underlying
         return result
     except DhanAPIError as exc:
@@ -130,12 +143,14 @@ def _fetch_intraday(
     interval: int,
     from_date: str | None,
     to_date: str | None,
+    client_id: str | None = None,
+    access_token: str | None = None,
 ) -> list[dict]:
-    if not live_configured():
+    if not live_configured(client_id, access_token):
         raise HTTPException(status_code=503, detail="Live historical data is not configured.")
     start, end = _validated_date_range(from_date, to_date)
     try:
-        return provider().intraday_candles(
+        return provider(client_id, access_token).intraday_candles(
             security_id, exchange_segment, instrument, start, end, interval
         )
     except DhanAPIError as exc:
@@ -150,10 +165,13 @@ def history_candles(
     instrument: str = Query("INDEX"),
     from_date: str | None = None,
     to_date: str | None = None,
+    x_dhan_client_id: str | None = Header(None),
+    x_dhan_access_token: str | None = Header(None),
 ):
     interval_minutes = int(interval[:-1])
     candles = _fetch_intraday(
-        security_id, exchange_segment, instrument, interval_minutes, from_date, to_date
+        security_id, exchange_segment, instrument, interval_minutes, from_date, to_date,
+        x_dhan_client_id, x_dhan_access_token
     )
     return {
         "provider": "DHAN",
@@ -172,6 +190,8 @@ def trend_analysis(
     instrument: str = Query("INDEX"),
     from_date: str | None = None,
     to_date: str | None = None,
+    x_dhan_client_id: str | None = Header(None),
+    x_dhan_access_token: str | None = Header(None),
 ):
     configured_ids = {
         "NIFTY": settings.dhan_nifty_security_id,
@@ -182,7 +202,8 @@ def trend_analysis(
     if not selected_id:
         raise HTTPException(status_code=503, detail="Selected index security ID is not configured.")
     candles = _fetch_intraday(
-        selected_id, exchange_segment, instrument, 5, from_date, to_date
+        selected_id, exchange_segment, instrument, 5, from_date, to_date,
+        x_dhan_client_id, x_dhan_access_token
     )
     now = datetime.now(ZoneInfo("Asia/Kolkata"))
     completed = [
