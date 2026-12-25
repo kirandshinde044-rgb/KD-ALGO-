@@ -166,14 +166,23 @@ def history_candles(
 
 @app.get("/v1/analysis/trend")
 def trend_analysis(
-    security_id: str = Query(..., min_length=1),
+    underlying: str = Query("NIFTY", pattern="^(NIFTY|BANKNIFTY|SENSEX)$"),
+    security_id: str | None = Query(None, min_length=1),
     exchange_segment: str = Query("IDX_I"),
     instrument: str = Query("INDEX"),
     from_date: str | None = None,
     to_date: str | None = None,
 ):
+    configured_ids = {
+        "NIFTY": settings.dhan_nifty_security_id,
+        "BANKNIFTY": settings.dhan_banknifty_security_id,
+        "SENSEX": settings.dhan_sensex_security_id,
+    }
+    selected_id = security_id or configured_ids[underlying]
+    if not selected_id:
+        raise HTTPException(status_code=503, detail="Selected index security ID is not configured.")
     candles = _fetch_intraday(
-        security_id, exchange_segment, instrument, 5, from_date, to_date
+        selected_id, exchange_segment, instrument, 5, from_date, to_date
     )
     now = datetime.now(ZoneInfo("Asia/Kolkata"))
     completed = [
@@ -185,6 +194,7 @@ def trend_analysis(
         "provider": "DHAN",
         "mode": "LIVE",
         "timeframe": "5m",
+        "underlying": underlying,
         "completed_candles_only": True,
         "last_completed_candle": completed[-1] if completed else None,
         "analysis": analysis,
