@@ -57,6 +57,11 @@ class MainActivity : Activity() {
             setBackgroundColor(card)
         })
 
+        page.addView(sectionTitle("PAPER TRADING"))
+        page.addView(PaperTradingView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+        })
+
         page.addView(sectionTitle("ATM OPTION PREMIUM"))
         page.addView(infoCard("CALL (CE)", "--", "Premium data not connected"))
         page.addView(infoCard("PUT (PE)", "--", "Premium data not connected"))
