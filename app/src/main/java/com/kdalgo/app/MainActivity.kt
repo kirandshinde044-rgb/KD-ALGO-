@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -22,6 +24,8 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(165, 178, 198)
     private val indexValues = mutableMapOf<String, TextView>()
     private val xmValues = mutableMapOf<String, TextView>()
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private var refreshTask: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +47,13 @@ class MainActivity : Activity() {
         val trendValue = label("WAITING FOR MARKET DATA", 17, Color.WHITE, true)
         val trendNote = label("EMA 9/21 • RSI 14 • ADX 14 • completed 5-minute candles", 11, muted, false)
         checkBackend(backendStatus, trendValue, trendNote)
+        refreshTask = object : Runnable {
+            override fun run() {
+                checkBackend(backendStatus, trendValue, trendNote)
+                refreshHandler.postDelayed(this, 15000)
+            }
+        }
+        refreshHandler.postDelayed(refreshTask!!, 15000)
 
         page.addView(sectionTitle("MARKET INDICES"))
         listOf("NIFTY 50", "BANK NIFTY", "SENSEX").forEach { page.addView(indexCard(it)) }
@@ -94,6 +105,11 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(page)
         })
+    }
+
+    override fun onDestroy() {
+        refreshTask?.let { refreshHandler.removeCallbacks(it) }
+        super.onDestroy()
     }
 
     private fun checkBackend(statusView: TextView, trendValue: TextView, trendNote: TextView) {
