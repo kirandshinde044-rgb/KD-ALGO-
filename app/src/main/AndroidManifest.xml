@@ -5,6 +5,7 @@
     <application
         android:allowBackup="true"
         android:label="KD ALGO"
+        android:icon="@drawable/ic_kd_algo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
