@@ -113,12 +113,12 @@ class OptionChainView(context: Context) : LinearLayout(context) {
                         row.optDouble("strike"), ce.optString("ltp", "--"), ce.optString("oi", "--"),
                         pe.optString("ltp", "--"), pe.optString("oi", "--")))
                 }
-                runOnUiThread {
+                post {
                     status.text = "LIVE DATA • DHAN • Read-only"
                     result.text = lines.toString()
                 }
             } catch (error: Exception) {
-                runOnUiThread {
+                post {
                     status.text = error.message ?: "Option-chain request failed."
                     result.text = "No verified option-chain data available."
                 }
