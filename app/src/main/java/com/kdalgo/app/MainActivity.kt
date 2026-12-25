@@ -40,13 +40,13 @@ class MainActivity : Activity() {
         page.addView(backendStatus)
         val trendValue = label("WAITING FOR MARKET DATA", 17, Color.WHITE, true)
         val trendNote = label("EMA 9/21 • RSI 14 • ADX 14 • completed 5-minute candles", 11, muted, false)
-        page.addView(metricCard("SIGNAL", trendValue, trendNote))
         checkBackend(backendStatus, trendValue, trendNote)
 
         page.addView(sectionTitle("MARKET INDICES"))
         listOf("NIFTY 50", "BANK NIFTY", "SENSEX").forEach { page.addView(indexCard(it)) }
 
         page.addView(sectionTitle("KD TREND"))
+        page.addView(metricCard("SIGNAL", trendValue, trendNote))
 
         page.addView(sectionTitle("CHART PREVIEW"))
         page.addView(infoCard("ILLUSTRATIVE DEMO CHART", "Sample movement only", "This graph is not a NIFTY, BANK NIFTY or SENSEX price chart."))
