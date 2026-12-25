@@ -62,10 +62,10 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
         })
 
-        page.addView(sectionTitle("ATM OPTION PREMIUM"))
-        page.addView(infoCard("CALL (CE)", "--", "Premium data not connected"))
-        page.addView(infoCard("PUT (PE)", "--", "Premium data not connected"))
-        page.addView(infoCard("COMBINED ATM COST", "--", "CE + PE • waiting for option-chain data"))
+        page.addView(sectionTitle("OPTION CHAIN"))
+        page.addView(OptionChainView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+        })
 
         page.addView(sectionTitle("DATA & SETTINGS"))
         page.addView(infoCard("DATA PROVIDER", "Not connected", "A supported, licensed market-data API is required."))
