@@ -87,6 +87,23 @@ class DhanProviderTests(unittest.TestCase):
         with self.assertRaisesRegex(DhanAPIError, "invalid token"):
             self.client.post("/marketfeed/ltp", {"IDX_I": [13]})
 
+    @patch("dhan_provider.urlopen")
+    def test_http_error_body_is_not_exposed(self, mocked):
+        from io import BytesIO
+        from urllib.error import HTTPError
+
+        mocked.side_effect = HTTPError(
+            "https://api.dhan.co/v2/marketfeed/ltp",
+            401,
+            "Unauthorized",
+            {},
+            BytesIO(b"upstream echoed sensitive-request-data"),
+        )
+        with self.assertRaises(DhanAPIError) as caught:
+            self.client.post("/marketfeed/ltp", {"IDX_I": [13]})
+        self.assertEqual(str(caught.exception), "Dhan API returned HTTP 401.")
+        self.assertNotIn("sensitive-request-data", str(caught.exception))
+
     def test_credentials_required(self):
         with self.assertRaisesRegex(DhanAPIError, "credentials"):
             DhanProvider("", "")
