@@ -37,12 +37,9 @@ class DhanProvider:
             with urlopen(request, timeout=self.timeout) as response:
                 result = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
-            # Do not expose request headers or credentials in API errors/logs.
-            try:
-                detail = exc.read().decode("utf-8")[:500]
-            except Exception:
-                detail = "Dhan returned an HTTP error."
-            raise DhanAPIError(f"Dhan API HTTP {exc.code}: {detail}") from None
+            # Upstream bodies are intentionally not forwarded: they may echo sensitive
+            # request context. Keep the client-facing error small and non-sensitive.
+            raise DhanAPIError(f"Dhan API returned HTTP {exc.code}.") from None
         except (URLError, TimeoutError, json.JSONDecodeError):
             raise DhanAPIError("Could not reach Dhan Data API or parse its response.") from None
 
