@@ -5,7 +5,7 @@ Read-only FastAPI backend with a server-side DhanHQ Data API adapter.
 ## Current behavior
 - `GET /v1/status` reports DEMO unless the server-side Dhan settings and all three index security IDs are configured.
 - `GET /v1/market/indices` requests NIFTY 50, BANK NIFTY and SENSEX LTP from Dhan's `/marketfeed/ltp` endpoint.
-- `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD` requests an option chain and derives the ATM CE/PE premium.
+- `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD` requests an option chain and derives the ATM CE/PE premium.\n- `GET /v1/analysis/options-direction?underlying=NIFTY&expiry=YYYY-MM-DD` provides a conservative CE WATCH / PE WATCH / WAIT bias using PCR, near-ATM OI and ATM premiums. It is snapshot-based and does not confirm OI buildup/unwinding or price trend.
 - `GET /v1/history/candles?security_id=13&interval=5m` returns normalized intraday OHLCV candles from Dhan. Optional parameters: `exchange_segment` (default `IDX_I`), `instrument` (default `INDEX`), `from_date`, and `to_date` (YYYY-MM-DD). Requests are limited to 31 calendar days.\n- `GET /v1/analysis/trend?underlying=NIFTY` calculates an experimental trend from completed 5-minute candles using EMA 9/21, RSI 14 and ADX 14. It never creates trade orders.
 - No order-placement endpoints are included.
 
