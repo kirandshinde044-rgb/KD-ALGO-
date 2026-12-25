@@ -90,7 +90,7 @@ class MainActivity : Activity() {
             var signal = "TREND DATA UNAVAILABLE"
             var details = "Check internet connection and backend status."
             try {
-                val status = getJson("https://kd-algo-api-uya5.onrender.com/v1/status")
+                val status = getJsonWithRetry("https://kd-algo-api-uya5.onrender.com/v1/status")
                 val mode = status.optString("mode", "DEMO")
                 message = "BACKEND CONNECTED • $mode MODE"
                 color = Color.rgb(80, 220, 150)
@@ -123,11 +123,24 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun getJsonWithRetry(address: String): JSONObject {
+        var lastError: Exception? = null
+        repeat(2) { attempt ->
+            try {
+                return getJson(address)
+            } catch (error: Exception) {
+                lastError = error
+                if (attempt == 0) Thread.sleep(5000)
+            }
+        }
+        throw lastError ?: IllegalStateException("Backend connection failed")
+    }
+
     private fun getJson(address: String): JSONObject {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 15000
-            readTimeout = 15000
+            connectTimeout = 30000
+            readTimeout = 60000
         }
         try {
             val code = connection.responseCode
