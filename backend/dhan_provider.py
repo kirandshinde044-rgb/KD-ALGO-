@@ -115,3 +115,61 @@ class DhanProvider:
             ),
             "chain": strikes,
         }
+
+
+    def intraday_candles(
+        self,
+        security_id: str,
+        exchange_segment: str,
+        instrument: str,
+        from_date: str,
+        to_date: str,
+        interval: int = 5,
+    ) -> list[dict]:
+        """Fetch and normalize Dhan intraday OHLCV arrays into candle rows."""
+        if interval not in {1, 5, 15, 25, 60}:
+            raise DhanAPIError("Unsupported Dhan candle interval.")
+        response = self.post("/charts/intraday", {
+            "securityId": str(security_id),
+            "exchangeSegment": exchange_segment,
+            "instrument": instrument,
+            "interval": interval,
+            "oi": False,
+            "fromDate": from_date,
+            "toDate": to_date,
+        })
+        data = response.get("data") or {}
+        fields = ("timestamp", "open", "high", "low", "close", "volume")
+        arrays = {field: data.get(field) for field in fields}
+        if any(not isinstance(values, list) for values in arrays.values()):
+            raise DhanAPIError("Dhan historical response is missing candle arrays.")
+        lengths = {len(values) for values in arrays.values()}
+        if len(lengths) != 1 or not lengths or next(iter(lengths)) == 0:
+            raise DhanAPIError("Dhan historical response contains inconsistent or empty candle arrays.")
+
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+        ist = ZoneInfo("Asia/Kolkata")
+        candles = []
+        try:
+            for index in range(len(arrays["timestamp"])):
+                stamp = datetime.fromtimestamp(
+                    int(arrays["timestamp"][index]), timezone.utc
+                ).astimezone(ist)
+                row = {
+                    "timestamp": stamp.isoformat(),
+                    "open": float(arrays["open"][index]),
+                    "high": float(arrays["high"][index]),
+                    "low": float(arrays["low"][index]),
+                    "close": float(arrays["close"][index]),
+                    "volume": int(arrays["volume"][index]),
+                }
+                if not all(__import__("math").isfinite(row[key]) for key in ("open", "high", "low", "close")):
+                    raise ValueError("non-finite OHLC")
+                if row["high"] < max(row["open"], row["close"], row["low"]) or row["low"] > min(row["open"], row["close"], row["high"]):
+                    raise ValueError("invalid OHLC range")
+                candles.append(row)
+        except (TypeError, ValueError, OverflowError, OSError):
+            raise DhanAPIError("Dhan historical response contains invalid candle values.") from None
+        candles.sort(key=lambda candle: candle["timestamp"])
+        return candles
