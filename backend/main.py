@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from dhan_provider import DhanAPIError, DhanProvider
 from trend_analysis import analyze_trend
+from option_analysis import analyze_option_chain
 
 
 class Settings(BaseSettings):
@@ -175,6 +176,38 @@ def _fetch_intraday(
         return provider(client_id, access_token).intraday_candles(
             security_id, exchange_segment, instrument, start, end, interval
         )
+    except DhanAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+
+
+@app.get("/v1/analysis/options-direction")
+def options_direction(
+    underlying: str = Query(..., pattern="^(NIFTY|BANKNIFTY|SENSEX)$"),
+    expiry: str = Query(..., min_length=10, max_length=10),
+    x_dhan_client_id: str | None = Header(None),
+    x_dhan_access_token: str | None = Header(None),
+):
+    """Read-only, conservative option-chain bias; never an order instruction."""
+    if not live_configured(x_dhan_client_id, x_dhan_access_token):
+        raise HTTPException(status_code=503, detail="Live option-chain data is not configured.")
+    mapping = {
+        "NIFTY": (settings.dhan_nifty_security_id, settings.dhan_nifty_segment),
+        "BANKNIFTY": (settings.dhan_banknifty_security_id, settings.dhan_banknifty_segment),
+        "SENSEX": (settings.dhan_sensex_security_id, settings.dhan_sensex_segment),
+    }
+    security_id, segment = mapping[underlying]
+    try:
+        chain = provider(x_dhan_client_id, x_dhan_access_token).option_chain(security_id, segment, expiry)
+        analysis = analyze_option_chain(chain)
+        return {
+            "provider": "DHAN",
+            "mode": "LIVE",
+            "underlying": underlying,
+            "expiry": expiry,
+            "spot": chain["spot"],
+            "analysis": analysis,
+            "read_only": True,
+        }
     except DhanAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from None
 
