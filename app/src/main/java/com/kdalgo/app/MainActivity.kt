@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private val accent = Color.rgb(70, 170, 255)
     private val muted = Color.rgb(165, 178, 198)
     private val indexValues = mutableMapOf<String, TextView>()
+    private val xmValues = mutableMapOf<String, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +49,13 @@ class MainActivity : Activity() {
 
         page.addView(sectionTitle("KD TREND"))
         page.addView(metricCard("SIGNAL", trendValue, trendNote))
+
+        page.addView(sectionTitle("XM GOLD • READ-ONLY DATA & SUGGESTION"))
+        page.addView(xmCard("XAUUSD"))
+        page.addView(xmCard("XAUEUR"))
+        page.addView(label("XM MT5 sender must be running on your laptop. Suggestions use completed M5 candles only; stale or insufficient data shows WAIT.", 10, muted, false).apply {
+            setPadding(dp(2), dp(2), dp(2), dp(4))
+        })
 
         page.addView(sectionTitle("CHART PREVIEW"))
         page.addView(infoCard("ILLUSTRATIVE DEMO CHART", "Sample movement only", "This graph is not a NIFTY, BANK NIFTY or SENSEX price chart."))
@@ -125,7 +133,35 @@ class MainActivity : Activity() {
                 } else {
                     runOnUiThread { indexValues.values.forEach { it.text = "--  •  DEMO DATA" } }
                     signal = "DEMO • WAITING FOR DATA API"
-                    details = "No live prices or signals are shown until Dhan Data API is configured and verified."
+                    details = "No live index prices or signals until Dhan Data API is configured and verified."
+                }
+
+                try {
+                    val xm = getJson("https://kd-algo-api-uya5.onrender.com/v1/xm/market")
+                    val rows = xm.optJSONArray("markets") ?: org.json.JSONArray()
+                    for (i in 0 until rows.length()) {
+                        val row = rows.getJSONObject(i)
+                        val symbol = row.optString("symbol")
+                        val statusText = row.optString("status", "WAITING_FOR_MT5")
+                        val suggestion = row.optString("suggestion", "WAIT")
+                        val price = if (row.has("price") && !row.isNull("price")) row.optString("price") else "--"
+                        val analysis = row.optJSONObject("analysis") ?: JSONObject()
+                        val rsi = analysis.optString("rsi14", "--")
+                        val adx = analysis.optString("adx14", "--")
+                        val ema9 = analysis.optString("ema9", "--")
+                        val ema21 = analysis.optString("ema21", "--")
+                        val age = row.optInt("age_seconds", -1)
+                        val support = row.optString("support", "--")
+                        val resistance = row.optString("resistance", "--")
+                        val display = if (statusText == "LIVE") {
+                            "$suggestion  •  $statusText\nPrice: $price  |  RSI: $rsi  |  ADX: $adx\nEMA 9: $ema9  |  EMA 21: $ema21\nSupport: $support  |  Resistance: $resistance\nUpdated ${age}s ago • XM MT5 M5"
+                        } else {
+                            "WAIT  •  $statusText\nPrice: $price  |  Need fresh XM MT5 feed and at least 30 completed M5 candles."
+                        }
+                        runOnUiThread { xmValues[symbol]?.text = display }
+                    }
+                } catch (xmError: Exception) {
+                    runOnUiThread { xmValues.values.forEach { it.text = "WAIT • XM DATA UNAVAILABLE\n${xmError.message ?: "Check backend connection"}" } }
                 }
             } catch (error: Exception) {
                 message = "BACKEND UNAVAILABLE • TRY AGAIN"
@@ -191,6 +227,23 @@ class MainActivity : Activity() {
         }
         indexValues[name] = quote
         box.addView(quote)
+        return box.also {
+            it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+        }
+    }
+
+    private fun xmCard(symbol: String): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setBackgroundColor(card)
+        }
+        box.addView(label(symbol, 16, Color.WHITE, true))
+        val value = label("WAIT • WAITING FOR XM MT5 DATA", 12, muted, false).apply {
+            setPadding(0, dp(7), 0, 0)
+        }
+        xmValues[symbol] = value
+        box.addView(value)
         return box.also {
             it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
         }
