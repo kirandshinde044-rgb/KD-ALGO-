@@ -194,6 +194,10 @@ class OptionChainView(context: Context) : LinearLayout(context) {
     private fun request(address: String): JSONObject {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            CredentialStore.load(context)?.let { (clientId, accessToken) ->
+                setRequestProperty("X-Dhan-Client-Id", clientId)
+                setRequestProperty("X-Dhan-Access-Token", accessToken)
+            }
             connectTimeout = 30000
             readTimeout = 60000
         }
