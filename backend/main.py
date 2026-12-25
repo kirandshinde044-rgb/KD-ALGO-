@@ -1,9 +1,11 @@
 """KD ALGO read-only market-data API. No order-placement routes are exposed."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from fastapi import FastAPI, HTTPException, Query
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from dhan_provider import DhanAPIError, DhanProvider
+from trend_analysis import analyze_trend
 
 
 class Settings(BaseSettings):
@@ -105,11 +107,82 @@ def option_chain(
         raise HTTPException(status_code=502, detail=str(exc)) from None
 
 
+def _validated_date_range(from_date: str | None, to_date: str | None) -> tuple[str, str]:
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    end = date.fromisoformat(to_date) if to_date else today
+    start = date.fromisoformat(from_date) if from_date else end - timedelta(days=6)
+    if start > end:
+        raise HTTPException(status_code=400, detail="from_date must be on or before to_date.")
+    if end > today:
+        raise HTTPException(status_code=400, detail="to_date cannot be in the future.")
+    if (end - start).days > 30:
+        raise HTTPException(status_code=400, detail="Request at most 31 calendar days per call.")
+    return start.isoformat(), end.isoformat()
+
+
+def _fetch_intraday(
+    security_id: str,
+    exchange_segment: str,
+    instrument: str,
+    interval: int,
+    from_date: str | None,
+    to_date: str | None,
+) -> list[dict]:
+    if not live_configured():
+        raise HTTPException(status_code=503, detail="Live historical data is not configured.")
+    start, end = _validated_date_range(from_date, to_date)
+    try:
+        return provider().intraday_candles(
+            security_id, exchange_segment, instrument, start, end, interval
+        )
+    except DhanAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+
+
 @app.get("/v1/history/candles")
-def history_candles(security_id: str, interval: str = "5m"):
-    # Historical candles will be enabled after the index/instrument master mapping is verified.
-    if interval not in {"1m", "5m", "15m", "day"}:
-        raise HTTPException(status_code=400, detail="Unsupported interval.")
-    if not security_id.strip():
-        raise HTTPException(status_code=400, detail="security_id is required.")
-    raise HTTPException(status_code=503, detail="Historical candle adapter is pending instrument-master verification.")
+def history_candles(
+    security_id: str = Query(..., min_length=1),
+    interval: str = Query("5m", pattern="^(1m|5m|15m|25m|60m)$"),
+    exchange_segment: str = Query("IDX_I"),
+    instrument: str = Query("INDEX"),
+    from_date: str | None = None,
+    to_date: str | None = None,
+):
+    interval_minutes = int(interval[:-1])
+    candles = _fetch_intraday(
+        security_id, exchange_segment, instrument, interval_minutes, from_date, to_date
+    )
+    return {
+        "provider": "DHAN",
+        "mode": "LIVE",
+        "interval": interval,
+        "candles": candles,
+        "count": len(candles),
+    }
+
+
+@app.get("/v1/analysis/trend")
+def trend_analysis(
+    security_id: str = Query(..., min_length=1),
+    exchange_segment: str = Query("IDX_I"),
+    instrument: str = Query("INDEX"),
+    from_date: str | None = None,
+    to_date: str | None = None,
+):
+    candles = _fetch_intraday(
+        security_id, exchange_segment, instrument, 5, from_date, to_date
+    )
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    completed = [
+        candle for candle in candles
+        if datetime.fromisoformat(candle["timestamp"]) + timedelta(minutes=5) <= now
+    ]
+    analysis = analyze_trend(completed)
+    return {
+        "provider": "DHAN",
+        "mode": "LIVE",
+        "timeframe": "5m",
+        "completed_candles_only": True,
+        "last_completed_candle": completed[-1] if completed else None,
+        "analysis": analysis,
+    }
