@@ -6,7 +6,7 @@ Read-only FastAPI backend with a server-side DhanHQ Data API adapter.
 - `GET /v1/status` reports DEMO unless the server-side Dhan settings and all three index security IDs are configured.
 - `GET /v1/market/indices` requests NIFTY 50, BANK NIFTY and SENSEX LTP from Dhan's `/marketfeed/ltp` endpoint.
 - `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD` requests an option chain and derives the ATM CE/PE premium.
-- `GET /v1/history/candles` remains disabled pending instrument-master and historical-request verification.
+- `GET /v1/history/candles?security_id=13&interval=5m` returns normalized intraday OHLCV candles from Dhan. Optional parameters: `exchange_segment` (default `IDX_I`), `instrument` (default `INDEX`), `from_date`, and `to_date` (YYYY-MM-DD). Requests are limited to 31 calendar days.\n- `GET /v1/analysis/trend?security_id=13` calculates an experimental trend from completed 5-minute candles using EMA 9/21, RSI 14 and ADX 14. It never creates trade orders.
 - No order-placement endpoints are included.
 
 ## Server setup
@@ -30,7 +30,7 @@ The three security IDs and exchange segments must be checked against Dhan's curr
 5. Open `/docs`.
 
 ## Dhan references
-- API docs: https://docs.dhanhq.co/docs/api/dhanhq-api
+- API docs: https://docs.dhanhq.co/cloud\n- Historical intraday endpoint: `POST /charts/intraday`; supported intervals include 1, 5, 15, 25 and 60 minutes. See the official DhanHQ Python SDK implementation: https://github.com/dhan-oss/DhanHQ-py/blob/main/src/dhanhq/_historical_data.py
 - Data API plans: https://dhan.co/support/platforms/dhanhq-api/what-are-the-available-api-subscription-plans-and-how-can-i-subscribe-to-them/
 
 Dhan Data API subscription is required for live quotes and option-chain data. The adapter is read-only and never places orders.
