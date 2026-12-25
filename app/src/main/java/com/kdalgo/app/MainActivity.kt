@@ -11,6 +11,9 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(12, 18, 32)
@@ -33,7 +36,9 @@ class MainActivity : Activity() {
         page.addView(label("MARKET INTELLIGENCE DASHBOARD", 11, muted, true).apply {
             setPadding(0, dp(3), 0, dp(12))
         })
-        page.addView(pill("DEMO MODE • LIVE DATA NOT CONNECTED", Color.rgb(255, 180, 65)))
+        val backendStatus = pill("CHECKING BACKEND...", Color.rgb(255, 180, 65))
+        page.addView(backendStatus)
+        checkBackend(backendStatus)
 
         page.addView(sectionTitle("MARKET INDICES"))
         listOf("NIFTY 50", "BANK NIFTY", "SENSEX").forEach { page.addView(indexCard(it)) }
@@ -71,6 +76,39 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(page)
         })
+    }
+
+    private fun checkBackend(statusView: TextView) {
+        Thread {
+            var message = "BACKEND OFFLINE • CHECK CONNECTION"
+            var color = Color.rgb(255, 100, 100)
+            try {
+                val connection = (URL("https://kd-algo-api-uya5.onrender.com/v1/status").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                }
+                try {
+                    if (connection.responseCode == HttpURLConnection.HTTP_OK) {
+                        val body = connection.inputStream.bufferedReader().use { it.readText() }
+                        val json = JSONObject(body)
+                        val mode = json.optString("mode", "DEMO")
+                        message = "BACKEND CONNECTED • $mode MODE"
+                        color = Color.rgb(80, 220, 150)
+                    } else {
+                        message = "BACKEND ERROR • HTTP ${connection.responseCode}"
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: Exception) {
+                message = "BACKEND UNAVAILABLE • TRY AGAIN"
+            }
+            runOnUiThread {
+                statusView.text = message
+                statusView.setTextColor(color)
+            }
+        }.start()
     }
 
     private fun sectionTitle(text: String) = label(text, 13, accent, true).apply {
