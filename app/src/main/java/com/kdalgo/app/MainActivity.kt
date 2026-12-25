@@ -68,6 +68,7 @@ class MainActivity : Activity() {
         })
 
         page.addView(sectionTitle("DATA & SETTINGS"))
+        page.addView(label("Enter your Dhan Client ID and Access Token below to verify your Data API connection.", 11, muted, false).apply { setPadding(dp(2), 0, dp(2), dp(8)) })
         page.addView(DhanSettingsView(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
         })
