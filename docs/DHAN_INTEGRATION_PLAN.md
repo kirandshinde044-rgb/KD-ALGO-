@@ -23,7 +23,7 @@ Dhan credentials must stay in Render server-side environment variables. Never pu
 - `GET /v1/status`
 - `GET /v1/market/indices`
 - `GET /v1/options/chain?underlying=NIFTY&expiry=YYYY-MM-DD`
-- `GET /v1/history/candles?security_id=13&interval=5m`\n- `GET /v1/analysis/trend?security_id=13`
+- `GET /v1/history/candles?security_id=13&interval=5m`\n- `GET /v1/analysis/trend?underlying=NIFTY`
 - All endpoints are read-only.
 
 ## KD Trend v1 (experimental)
