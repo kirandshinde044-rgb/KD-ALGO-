@@ -71,7 +71,7 @@ class DhanSettingsView(context: Context) : LinearLayout(context) {
         }
         Thread {
             try {
-                val conn = (URL("https://kd-algo-api-uya5.onrender.com/v1/status").openConnection() as HttpURLConnection).apply {
+                val conn = (URL("https://kd-algo-api-uya5.onrender.com/v1/test-connection").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"; connectTimeout = 20000; readTimeout = 30000
                     setRequestProperty("X-Dhan-Client-Id", id)
                     setRequestProperty("X-Dhan-Access-Token", access)
@@ -82,7 +82,7 @@ class DhanSettingsView(context: Context) : LinearLayout(context) {
                 conn.disconnect()
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 val result = if (code == 200) {
-                    "Backend connected • " + json?.optString("mode", "status received") +
+                    "Dhan connection: " + json?.optString("connection", "UNKNOWN") +
                         "\n" + json?.optString("message", "")
                 } else "Backend test returned HTTP $code. Check API details and backend setup."
                 post { message.text = result }
