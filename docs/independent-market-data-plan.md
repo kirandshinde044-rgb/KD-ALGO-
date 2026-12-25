@@ -50,3 +50,20 @@ KD Trend v1 is proposed as EMA 9/21 + RSI 14 + ADX 14 on completed 5-minute cand
 ## Next implementation gate
 
 First evaluate a specific TrueData plan against the checklist and confirm the existing backend's source/configuration. Then replace the Dhan-specific client path with the normalized KD ALGO backend contract. Keep all provider authentication server-side.
+
+
+## Public TrueData capability check (25 Dec 2026)
+
+A first-pass review of TrueData's public product and support pages indicates that the product family advertises NSE and BSE indices, NSE/BSE futures and options, real-time WebSocket feeds, REST chart data, option-chain/Greeks endpoints, and 1-minute and 5-minute historical bars. Its support material describes up to six months of intraday bar history and separate request limits for historical REST calls. These are product-level claims, not confirmation that a particular account/subscription has each entitlement.
+
+Important gating points:
+- Confirm the exact NIFTY, BANK NIFTY and SENSEX index symbols and the required NSE/BSE F&O segments are included in the quoted API plan.
+- Confirm live option-chain entitlement and expiry/strike fields for all three underlyings.
+- Confirm one-minute polling is allowed for the specific REST endpoints; prefer the streaming feed for continuously updated quotes, and do not poll the option-chain endpoint on an assumed cadence.
+- Obtain written confirmation of personal/internal Android display and analysis rights, applicable exchange fees, trial access and all plan costs.
+- TrueData's published terms restrict redistribution and virtual-trading/simulation use. KD ALGO must remain a private single-user analysis tool unless the provider and exchanges explicitly approve any broader use.
+
+Public references:
+- https://www.truedata.in/products/marketdataapi
+- https://feedback.truedata.in/knowledge-base/article/getting-started-with-truedata-market-data-api
+- https://feedback.truedata.in/knowledge-base/article/historical-data-availability-through-rest-api
