@@ -37,8 +37,17 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
 
-        page.addView(label("KD ALGO", 28, Color.WHITE, true))
+        page.addView(KDLogoView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(88), dp(88)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(8)
+            }
+        })
+        page.addView(label("KD ALGO", 25, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        })
         page.addView(label("MARKET INTELLIGENCE DASHBOARD", 11, muted, true).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(3), 0, dp(12))
         })
         val backendStatus = pill("CHECKING BACKEND...", Color.rgb(255, 180, 65))
