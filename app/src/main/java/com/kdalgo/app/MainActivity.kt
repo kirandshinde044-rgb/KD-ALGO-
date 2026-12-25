@@ -38,15 +38,15 @@ class MainActivity : Activity() {
         })
         val backendStatus = pill("CHECKING BACKEND...", Color.rgb(255, 180, 65))
         page.addView(backendStatus)
-        checkBackend(backendStatus)
+        val trendValue = label("WAITING FOR MARKET DATA", 17, Color.WHITE, true)
+        val trendNote = label("EMA 9/21 • RSI 14 • ADX 14 • completed 5-minute candles", 11, muted, false)
+        page.addView(metricCard("SIGNAL", trendValue, trendNote))
+        checkBackend(backendStatus, trendValue, trendNote)
 
         page.addView(sectionTitle("MARKET INDICES"))
         listOf("NIFTY 50", "BANK NIFTY", "SENSEX").forEach { page.addView(indexCard(it)) }
 
         page.addView(sectionTitle("KD TREND"))
-        page.addView(infoCard("SIGNAL", "WAITING FOR MARKET DATA", "EMA 9/21  •  RSI 14  •  ADX 14  •  5-minute candles"))
-        page.addView(label("Signal calculation will start only after verified candle data is connected.", 11, muted, false)
-            .apply { setPadding(dp(2), dp(2), dp(2), 0) })
 
         page.addView(sectionTitle("CHART PREVIEW"))
         page.addView(infoCard("ILLUSTRATIVE DEMO CHART", "Sample movement only", "This graph is not a NIFTY, BANK NIFTY or SENSEX price chart."))
@@ -78,37 +78,61 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun checkBackend(statusView: TextView) {
+    private fun checkBackend(statusView: TextView, trendValue: TextView, trendNote: TextView) {
         Thread {
             var message = "BACKEND OFFLINE • CHECK CONNECTION"
             var color = Color.rgb(255, 100, 100)
+            var signal = "TREND DATA UNAVAILABLE"
+            var details = "Check internet connection and backend status."
             try {
-                val connection = (URL("https://kd-algo-api-uya5.onrender.com/v1/status").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                }
-                try {
-                    if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                        val body = connection.inputStream.bufferedReader().use { it.readText() }
-                        val json = JSONObject(body)
-                        val mode = json.optString("mode", "DEMO")
-                        message = "BACKEND CONNECTED • $mode MODE"
-                        color = Color.rgb(80, 220, 150)
-                    } else {
-                        message = "BACKEND ERROR • HTTP ${connection.responseCode}"
+                val status = getJson("https://kd-algo-api-uya5.onrender.com/v1/status")
+                val mode = status.optString("mode", "DEMO")
+                message = "BACKEND CONNECTED • $mode MODE"
+                color = Color.rgb(80, 220, 150)
+
+                if (mode == "LIVE_CONFIGURED") {
+                    try {
+                        val trend = getJson("https://kd-algo-api-uya5.onrender.com/v1/analysis/trend?underlying=NIFTY")
+                        val analysis = trend.optJSONObject("analysis") ?: JSONObject()
+                        signal = analysis.optString("signal", "NO SIGNAL")
+                        details = "EMA9 ${analysis.optString("ema9", "--")} • EMA21 ${analysis.optString("ema21", "--")} • RSI ${analysis.optString("rsi14", "--")} • ADX ${analysis.optString("adx14", "--")} • ${analysis.optInt("candles_used", 0)} candles"
+                    } catch (error: Exception) {
+                        signal = "LIVE TREND UNAVAILABLE"
+                        details = error.message ?: "Historical data request failed."
                     }
-                } finally {
-                    connection.disconnect()
+                } else {
+                    signal = "DEMO • WAITING FOR DATA API"
+                    details = "No live prices or signals are shown until Dhan Data API is configured and verified."
                 }
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 message = "BACKEND UNAVAILABLE • TRY AGAIN"
+                signal = "TREND DATA UNAVAILABLE"
+                details = error.message ?: "Check internet connection."
             }
             runOnUiThread {
                 statusView.text = message
                 statusView.setTextColor(color)
+                trendValue.text = signal
+                trendNote.text = details
             }
         }.start()
+    }
+
+    private fun getJson(address: String): JSONObject {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 15000
+        }
+        try {
+            val code = connection.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw IllegalStateException("API HTTP $code")
+            }
+            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun sectionTitle(text: String) = label(text, 13, accent, true).apply {
@@ -125,6 +149,21 @@ class MainActivity : Activity() {
         box.addView(label("--  •  DEMO DATA", 13, muted, false).apply {
             setPadding(0, dp(5), 0, 0)
         })
+        return box.also {
+            it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+        }
+    }
+
+    private fun metricCard(title: String, value: TextView, note: TextView): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setBackgroundColor(card)
+        }
+        box.addView(label(title, 11, muted, true))
+        value.setPadding(0, dp(6), 0, dp(4))
+        box.addView(value)
+        box.addView(note)
         return box.also {
             it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
         }
